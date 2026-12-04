@@ -133,7 +133,7 @@ If the text appears on only part of the display:
 
 ## Day / Night Brightness
 
-Enable `Brightness Schedule Enabled` to apply daily brightness ranges in the clock's configured local timezone. Use the dashboard brightness card to add/remove rows and choose times with time pickers (see [setup](Home-Assistant-Dashboard.md#brightness-time-picker-card)). The storage entity remains available for advanced integrations, using semicolon-separated ranges: `07:00-22:00=3;22:00-07:00=0`. Each range has a start, an end, and brightness from 0 (minimum light, not off) to 15. The default example is supplied with scheduling disabled.
+Enable `Brightness Schedule Enabled` to apply daily brightness ranges in the clock's configured local timezone. Use the dashboard brightness card to add/remove rows and choose times with time pickers (see [setup](Home-Assistant-Dashboard.md#brightness-time-picker-card)). The storage entity remains available for advanced integrations, using semicolon-separated ranges: `07:00-22:00=3;22:00-07:00=0`. Each range has a start, an end, and brightness from 0 (minimum light, not off) to 15. Changing Display Brightness takes effect immediately. During a scheduled range, the manual setting lasts until that range ends, the schedule is edited or toggled, or the clock restarts. The default example is supplied with scheduling disabled.
 
 Ranges can cross midnight. Start is inclusive, end is exclusive; identical start/end times are rejected. During overlaps, the last matching range wins. Outside all ranges, while time is unavailable, or when scheduling is disabled, `Display Brightness` applies. Settings survive reboot; invalid edits keep the previous schedule. The list is dynamic up to 254 stored characters (17–18 ranges).
 

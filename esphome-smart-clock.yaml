@@ -2,7 +2,7 @@ substitutions:
   device_name: esp32-smart-clock
   friendly_name: ESP32 Smart Clock
   # HA-compatible version only; development suffixes are rejected at compile time.
-  firmware_version: "0.1.0"
+  firmware_version: "0.1.1"
   github_repo: NirBY/ESP32_Smart_Clock
   github_release_manifest_url: "https://raw.githubusercontent.com/${github_repo}/firmware-latest/firmware-manifest.json"
   bmp280_address: "0x77"
@@ -44,9 +44,11 @@ esphome:
         - lambda: |-
             id(time_sync_retry_active) = true;
             id(boot_low_power_seen) = smart_clock_booted_from_brownout();
-            if (!isnan(id(display_brightness).state)) {
-              id(matrix_display).intensity((uint8_t) id(display_brightness).state);
-            }
+        - script.execute:
+            id: apply_display_brightness
+            manual_level: -1
+            reset_override: true
+        - component.update: supported_emojis
         - component.update: matrix_display
 
 esp32:
@@ -80,6 +82,7 @@ logger:
     bmp280: WARN
 
 api:
+  id: clock_api
   encryption:
     key: !secret api_encryption_key
   # Home Assistant is normally the only API client. Smaller queues/connections
@@ -154,6 +157,7 @@ api:
             const float seconds = isnan(id(text_message_seconds).state) ? 10.0f : id(text_message_seconds).state;
             ESP_LOGI("settings", "Screen message changed to '%s' for %.0f seconds", message.c_str(), seconds);
             id(text_message) = message;
+            id(screen_message_text).publish_state(message);
             id(text_message_until) = message.empty() ? 0 : millis() + (uint32_t) (seconds * 1000.0f);
         - component.update: matrix_display
         - if:
@@ -173,6 +177,7 @@ api:
         - lambda: |-
             ESP_LOGI("settings", "Screen message cleared");
             id(text_message).clear();
+            id(screen_message_text).publish_state("");
             id(text_message_until) = 0;
         - component.update: matrix_display
 
@@ -531,18 +536,42 @@ time:
           - component.update: matrix_display
 
 script:
+  - id: recover_clock_wifi
+    then:
+      - wifi.disable:
+      - delay: 1s
+      - wifi.enable:
   - id: apply_display_brightness
+    parameters:
+      manual_level: int
+      reset_override: bool
     then:
       - lambda: |-
-          const int fallback = isnan(id(display_brightness).state) ? 3 : (int) id(display_brightness).state;
-          int level = fallback;
+          static int overridden_range = -1;
+          static int applied_level = -1;
+          if (!id(matrix_display).is_ready()) return;
+          std::vector<smart_clock::BrightnessRange> ranges;
+          int active = -1;
           auto now = id(ntp_time).now();
-          if (id(brightness_schedule_enabled).state && now.is_valid()) {
-            std::vector<smart_clock::BrightnessRange> ranges;
-            if (smart_clock::parse_brightness_schedule(id(saved_brightness_schedule), ranges))
-              level = smart_clock::scheduled_brightness(ranges, now.hour * 60 + now.minute, fallback);
+          if (id(brightness_schedule_enabled).state && now.is_valid() &&
+              smart_clock::parse_brightness_schedule(id(saved_brightness_schedule), ranges)) {
+            active = smart_clock::active_brightness_range(ranges, now.hour * 60 + now.minute);
           }
-          id(matrix_display).intensity((uint8_t) level);
+          if (reset_override || overridden_range != active) overridden_range = -1;
+          // ESPHome publishes an optimistic number after its set_action.
+          int level = manual_level;
+          if (manual_level >= 0) {
+            overridden_range = active;
+          } else if (active >= 0 && active != overridden_range) {
+            level = ranges[active].level;
+          } else {
+            level = isnan(id(display_brightness).state) ? 3 : (int) id(display_brightness).state;
+          }
+          if (level != applied_level) {
+            id(matrix_display).intensity((uint8_t) level);
+            applied_level = level;
+            ESP_LOGI("settings", "Applied display brightness %d", level);
+          }
   - id: play_alert_sound
     mode: single
     parameters:
@@ -744,7 +773,10 @@ text:
           }
           id(saved_brightness_schedule) = x;
           id(brightness_schedule).publish_state(x);
-      - script.execute: apply_display_brightness
+      - script.execute:
+          id: apply_display_brightness
+          manual_level: -1
+          reset_override: true
   - platform: template
     name: "Screen Message"
     id: screen_message_text
@@ -770,9 +802,32 @@ text:
                 sound: !lambda return id(reminder_sound).current_option();
 
 interval:
+  # Give normal retries time to work. Once a working connection is lost,
+  # cycle the radio once before the 90-second fallback portal starts.
+  - interval: 5s
+    then:
+      - lambda: |-
+          static bool had_subscriber = false;
+          static bool armed = false;
+          static uint32_t last_healthy = 0;
+          const uint32_t now = millis();
+          const bool subscribed = id(clock_api).is_connected_with_state_subscription();
+          had_subscriber |= subscribed;
+          if (id(wifi_component).is_connected() && (subscribed || !had_subscriber)) {
+            last_healthy = now;
+            armed = true;
+          } else if (armed && now - last_healthy >= 60000 && !id(wifi_component).is_ap_active()) {
+            armed = false;
+            ESP_LOGW("network", "Cycling clock Wi-Fi after loss of %s",
+                     id(wifi_component).is_connected() ? "API state subscription" : "Wi-Fi station");
+            id(recover_clock_wifi).execute();
+          }
   - interval: 1s
     then:
-      - script.execute: apply_display_brightness
+      - script.execute:
+          id: apply_display_brightness
+          manual_level: -1
+          reset_override: false
   - interval: 100ms
     then:
       - lambda: |-
@@ -1123,7 +1178,10 @@ number:
     set_action:
       - lambda: |-
           ESP_LOGI("settings", "Display Brightness changed to %.0f", x);
-      - script.execute: apply_display_brightness
+      - script.execute:
+          id: apply_display_brightness
+          manual_level: !lambda return (int) x;
+          reset_override: false
       - component.update: matrix_display
 
   # Runtime-tunable display timing controls exposed to Home Assistant.
@@ -1467,9 +1525,15 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_OFF
     turn_on_action:
-      - script.execute: apply_display_brightness
+      - script.execute:
+          id: apply_display_brightness
+          manual_level: -1
+          reset_override: true
     turn_off_action:
-      - script.execute: apply_display_brightness
+      - script.execute:
+          id: apply_display_brightness
+          manual_level: -1
+          reset_override: true
   - platform: template
     name: "Limit Alarm to Date Range"
     id: alarm_date_range_enabled
@@ -1758,12 +1822,12 @@ display:
         return out;
       };
       auto print_text = [&](const std::string &text, bool text_has_hebrew) {
-        if (text_has_hebrew) {
-          const std::string rtl = reverse_utf8(text);
-          it.print(0, 0, id(matrix_font), rtl.c_str());
-        } else {
-          it.print(0, 0, id(matrix_font), text.c_str());
-        }
+        const std::string rendered = text_has_hebrew ? reverse_utf8(text) : text;
+        int left, top, width, height;
+        it.get_text_bounds(0, 0, rendered.c_str(), id(matrix_font),
+                           display::TextAlign::TOP_LEFT, &left, &top, &width, &height);
+        it.print(get_scroll_x(text, width, 0, text_has_hebrew), 0,
+                 id(matrix_font), rendered.c_str());
       };
       auto pixel_glyph = [](char ch, uint8_t rows[7]) -> int {
         for (int i = 0; i < 7; i++) {

@@ -29,11 +29,15 @@ inline bool parse_brightness_schedule(const std::string &text, std::vector<Brigh
   }
   return true;
 }
-inline int scheduled_brightness(const std::vector<BrightnessRange> &ranges, int minute, int fallback) {
-  int result = fallback;
-  for (const auto &r : ranges) {
-    if (r.start < r.end ? minute >= r.start && minute < r.end : minute >= r.start || minute < r.end) result = r.level;
+inline int active_brightness_range(const std::vector<BrightnessRange> &ranges, int minute) {
+  for (int i = static_cast<int>(ranges.size()) - 1; i >= 0; --i) {
+    const auto &r = ranges[i];
+    if (r.start < r.end ? minute >= r.start && minute < r.end : minute >= r.start || minute < r.end) return i;
   }
-  return result;
+  return -1;
+}
+inline int scheduled_brightness(const std::vector<BrightnessRange> &ranges, int minute, int fallback) {
+  const int index = active_brightness_range(ranges, minute);
+  return index < 0 ? fallback : ranges[index].level;
 }
 }  // namespace smart_clock
