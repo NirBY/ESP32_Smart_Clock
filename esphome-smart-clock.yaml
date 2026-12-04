@@ -13,7 +13,7 @@ esphome:
   project:
     name: nirby.esp32_smart_clock
     version: "${firmware_version}"
-  build_path: C:/Users/nirbe/.esphome/build/${device_name}
+  build_path: build/${device_name}
   devices:
     - id: timer_device
       name: "ESP32 Smart Clock Timer"
