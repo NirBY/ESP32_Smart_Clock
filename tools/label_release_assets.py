@@ -5,6 +5,7 @@ import os
 import subprocess
 
 LABELS = {
+    'SmartClock-1588AS-enclosure.zip': '1588AS enclosure - printable STLs and OpenSCAD source',
     'SmartClock-Windows-x64.exe': 'Windows setup EXE - start here',
     'SmartClock-macOS.dmg': 'macOS setup DMG - Apple Silicon and Intel',
     'SmartClock-Windows-x64.sha256': 'Windows setup - SHA-256 checksum',

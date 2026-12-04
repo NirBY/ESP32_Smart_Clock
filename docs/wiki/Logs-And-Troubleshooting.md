@@ -4,6 +4,8 @@ Follow [local setup for Windows, macOS or Linux](Local-Setup.md) first. Run comm
 
 Start with logs. They will tell you if Wi-Fi, I2C sensors, display, or audio are failing.
 
+After a working Wi-Fi connection drops, the clock gives normal reconnect attempts about a minute, then cycles its radio once. It does the same if Wi-Fi stays connected but a previously connected API state subscriber (normally Home Assistant) disappears. The USB log identifies which connection was lost. A healthy connection rearms recovery. The clock leaves an active fallback hotspot available for setup.
+
 ## Log Levels
 
 ESPHome log levels, from quiet to noisy:

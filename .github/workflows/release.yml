@@ -244,7 +244,7 @@ jobs:
       - name: Prepare ESPHome CI secrets
         run: cp secrets.example.yaml secrets.yaml
 
-      - name: Use CI-local ESPHome build path
+      - name: Set firmware release version
         run: |
           python - <<'PY'
           import os
@@ -253,10 +253,6 @@ jobs:
 
           path = Path("esphome-smart-clock.yaml")
           text = path.read_text(encoding="utf-8")
-          text = text.replace(
-              "build_path: C:/Users/nirbe/.esphome/build/${device_name}",
-              "build_path: build/${device_name}",
-          )
           firmware_version = os.environ["FIRMWARE_VERSION"]
           text = re.sub(
               r'(^\s*firmware_version:\s*)".*?"',
@@ -285,6 +281,7 @@ jobs:
       - name: Collect firmware artifacts
         run: |
           mkdir -p release
+          git archive --format=zip --output=release/SmartClock-1588AS-enclosure.zip HEAD:ESP32_Smart_Clock_3D_Design/variant-1588AS
           esphome_build_dir=""
           for candidate in \
             "build/esp32-smart-clock/build" \
