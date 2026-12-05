@@ -29,6 +29,14 @@ Print the body in white PLA for the tested 0.6 mm diffuser. The creator has prin
 
 [Find the enclosure on Creality Cloud](https://www.crealitycloud.com/model-detail/6adbce3bd4b1f991f82d5813).
 
+#### Larger 1588AS display
+
+Using the bigger **1588AS** 4-in-1 MAX7219 module (152.2 x 37.9 mm)? Print the [1588AS variant](ESP32_Smart_Clock_3D_Design/variant-1588AS/README.md) instead: a 162.7 x 60 x 49.7 mm [body](ESP32_Smart_Clock_3D_Design/variant-1588AS/stl/body.stl) and [lid](ESP32_Smart_Clock_3D_Design/variant-1588AS/stl/lid.stl) with room for the display connector at both ends. The [sensor cage](ESP32_Smart_Clock_3D_Design/stl/sensor_cage.stl) and the firmware are unchanged. The variant is digitally checked; confirm the fit with a test print.
+
+![Original enclosure (right) next to the larger 1588AS enclosure (left)](docs/images/enclosure-size-comparison.jpg)
+
+*Original enclosure with the standard display (right) next to the larger 1588AS enclosure (left).*
+
 ## Quick Start
 
 1. Download **[Windows setup EXE](https://github.com/NirBY/ESP32_Smart_Clock/releases/latest/download/SmartClock-Windows-x64.exe)** or **[macOS setup DMG](https://github.com/NirBY/ESP32_Smart_Clock/releases/latest/download/SmartClock-macOS.dmg)**. The Mac DMG supports Apple Silicon and Intel.
