@@ -10,6 +10,10 @@ firmware) is the same as the main design in the parent folder.
 | Width | 37.9 mm |
 | Height | 15 mm |
 
+Module source (example listings, check the dimensions before ordering):
+[1588AS 4-in-1 module](https://he.aliexpress.com/item/1005012983918256.html); the standard
+1088-series module it replaces is an [8x32 4-in-1 module](https://he.aliexpress.com/item/1005009517965382.html).
+
 ## Files (`stl/`)
 - `body.stl` - new front shell, display recess 153.2 x 38.9 mm
 - `lid.stl` - new rear lid
